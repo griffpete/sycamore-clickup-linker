@@ -7,6 +7,7 @@
     "node": ">=20.6"
   },
   "scripts": {
+    "test": "node --test",
     "start": "node src/server.js",
     "dev": "node --watch-path=src src/server.js",
     "find-list": "node scripts/find-list.js",

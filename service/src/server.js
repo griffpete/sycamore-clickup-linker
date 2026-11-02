@@ -1,13 +1,12 @@
 import express from "express";
 import { config } from "./config.js";
-import { HttpError } from "./httpError.js";
 import { verifyHubSpotRequest } from "./verifyHubSpotRequest.js";
-import { findBug, getBugData, getCurrentBug } from "./bugCache.js";
+import { getBugData, getCurrentBug } from "./bugCache.js";
 import { createBug } from "./bugCreate.js";
-import { addReportToBug } from "./bugReport.js";
+import { linkTicketToBug } from "./bugLink.js";
 import { getTicketContext } from "./ticketContext.js";
 import { searchBugs } from "./bugSearch.js";
-import { getLinkedBug, linkBug, unlinkBug } from "./ticketLink.js";
+import { getLinkedBug, unlinkBug } from "./ticketLink.js";
 import { getCompanyBugs } from "./companyBugs.js";
 
 const DEFAULT_SEARCH_LIMIT = 25;
@@ -26,6 +25,7 @@ app.use(
 app.get("/health", (req, res) => {
   res.json({
     ok: true,
+    commit: process.env.RENDER_GIT_COMMIT ?? null,
     publicBaseUrl: config.publicBaseUrl,
     hasClientSecret: Boolean(config.hubspotClientSecret),
     clientSecretLength: config.hubspotClientSecret.length,
@@ -69,7 +69,8 @@ app.post("/api/bugs", async (req, res) => {
     tags: req.body?.tags,
     ticketId: req.body?.ticketId,
     portalId: req.query.portalId,
-    userEmail: req.query.userEmail
+    userEmail: req.query.userEmail,
+    userName: req.body?.userName
   });
 
   res.status(201).json({ bug });
@@ -95,33 +96,17 @@ app.get("/api/tickets/:ticketId/linked-bug", async (req, res) => {
 });
 
 app.put("/api/tickets/:ticketId/linked-bug", async (req, res) => {
-  const bugId = req.body?.bugId;
-
-  if (!bugId) {
-    throw new HttpError(400, "bugId is required.");
-  }
-
-  const bug = await findBug(bugId);
-
-  if (!bug) {
-    throw new HttpError(404, "That bug is no longer in the ClickUp list. Refresh and pick another.");
-  }
-
-  if (!req.body?.justCreated) {
-    await addReportToBug({
-      bugId,
-      details: req.body?.details,
-      ticketId: req.params.ticketId,
-      portalId: req.query.portalId,
-      userEmail: req.query.userEmail
-    });
-  }
-
-  const linkedBug = await linkBug(req.params.ticketId, bug, req.query.userEmail);
-
-  res.json({
-    linkedBug: { ...linkedBug, currentStatus: bug.status, isOpen: bug.isOpen, stillInList: true }
+  const linkedBug = await linkTicketToBug({
+    bugId: req.body?.bugId,
+    details: req.body?.details,
+    ticketId: req.params.ticketId,
+    portalId: req.query.portalId,
+    userEmail: req.query.userEmail,
+    userName: req.body?.userName,
+    justCreated: req.body?.justCreated === true
   });
+
+  res.json({ linkedBug });
 });
 
 app.delete("/api/tickets/:ticketId/linked-bug", async (req, res) => {

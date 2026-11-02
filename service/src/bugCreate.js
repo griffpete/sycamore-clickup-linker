@@ -5,6 +5,7 @@ import { getBugLists } from "./bugLists.js";
 import { HttpError } from "./httpError.js";
 import { buildBugDescription, buildCustomFields } from "./bugTemplate.js";
 import { getTicketContext } from "./ticketContext.js";
+import { getAgentIdentity } from "./agentIdentity.js";
 
 const MAX_NAME_LENGTH = 255;
 
@@ -24,7 +25,7 @@ function pickTags(requested, available) {
   return [...new Set([...config.clickupBugTags, ...chosen])];
 }
 
-export async function createBug({ name, describe, expected, steps, priority, tags, ticketId, portalId, userEmail }) {
+export async function createBug({ name, describe, expected, steps, priority, tags, ticketId, portalId, userEmail, userName }) {
   const trimmedName = name?.trim();
 
   if (!trimmedName) {
@@ -61,7 +62,7 @@ export async function createBug({ name, describe, expected, steps, priority, tag
       ticketUrl: context.ticketUrl,
       school: context.school,
       username: context.username,
-      createdBy: userEmail
+      createdBy: getAgentIdentity(userName, userEmail)
     })
   });
 

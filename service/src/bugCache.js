@@ -108,7 +108,8 @@ export function addBugToCache(task) {
   const bug = toBug(task);
 
   if (cache) {
-    cache.bugs = [bug, ...cache.bugs.filter((candidate) => candidate.id !== bug.id)];
+    cache.bugs = cache.bugs.filter((candidate) => candidate.id !== bug.id);
+    if (task.status.type !== "closed") cache.bugs.unshift(bug);
   }
 
   return bug;

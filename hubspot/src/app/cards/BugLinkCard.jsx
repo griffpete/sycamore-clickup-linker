@@ -45,7 +45,11 @@ const PRIORITY_OPTIONS = [
 ];
 
 hubspot.extend(({ context, actions }) => (
-  <ClickUpBugCard ticketId={context.crm.objectId} addAlert={actions.addAlert} />
+  <ClickUpBugCard
+    ticketId={context.crm.objectId}
+    userName={[context.user.firstName, context.user.lastName].filter(Boolean).join(" ").trim()}
+    addAlert={actions.addAlert}
+  />
 ));
 
 async function callService(path, options = {}) {
@@ -104,6 +108,9 @@ const ReportForm = ({ bug, context, isSaving, onCancel, onSubmit }) => {
     <Tile compact>
       <Flex direction="column" gap="xs">
         <Text format={{ fontWeight: "demibold" }}>Add this ticket to "{bug.name}"</Text>
+        <Text variant="microcopy">
+          Bugs from older lists are copied into the current quarter. If a copy already exists, this ticket uses it.
+        </Text>
         <TextArea
           label="What did the school report?"
           name="reportDetails"
@@ -229,7 +236,7 @@ const CreateBugForm = ({ context, tagOptions, isSaving, onCancel, onCreate }) =>
   );
 };
 
-const ClickUpBugCard = ({ ticketId, addAlert }) => {
+const ClickUpBugCard = ({ ticketId, userName, addAlert }) => {
   const [linkedBug, setLinkedBug] = useState(null);
   const [isLoadingLink, setIsLoadingLink] = useState(true);
   const [isChanging, setIsChanging] = useState(false);
@@ -312,7 +319,7 @@ const ClickUpBugCard = ({ ticketId, addAlert }) => {
       () =>
         callService(`/api/tickets/${ticketId}/linked-bug`, {
           method: "PUT",
-          body: { bugId: bug.id, details }
+          body: { bugId: bug.id, details, userName }
         }),
       `Added this ticket's report to "${bug.name}"`
     );
@@ -321,12 +328,12 @@ const ClickUpBugCard = ({ ticketId, addAlert }) => {
     saveLink(async () => {
       const created = await callService(`/api/bugs`, {
         method: "POST",
-        body: { name, describe, expected, steps, priority, tags, ticketId }
+        body: { name, describe, expected, steps, priority, tags, ticketId, userName }
       });
 
       const linked = await callService(`/api/tickets/${ticketId}/linked-bug`, {
         method: "PUT",
-        body: { bugId: created.bug.id, justCreated: true }
+        body: { bugId: created.bug.id, justCreated: true, userName }
       });
 
       setRefreshCount((count) => count + 1);

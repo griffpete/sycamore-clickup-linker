@@ -1,3 +1,5 @@
+import { buildAgentNote } from "./agentIdentity.js";
+
 export const CUSTOM_FIELD_IDS = {
   ticketUrl: "605b126f-fb70-4c6a-9d44-1544dd69323b",
   reportingSchools: "3442ead3-c869-4d64-a3a8-d5d4cdd6d3e4",
@@ -49,7 +51,7 @@ export function buildCustomFields({ ticketUrl, school, username, createdBy }) {
     fields.push({ id: CUSTOM_FIELD_IDS.reportingSchools, value: reportingLine({ school, username, ticketUrl }) });
   }
 
-  const note = createdBy ? `Filed from HubSpot by ${createdBy}` : "";
+  const note = createdBy ? buildAgentNote(createdBy) : "";
 
   if (note) {
     fields.push({ id: CUSTOM_FIELD_IDS.note, value: note });

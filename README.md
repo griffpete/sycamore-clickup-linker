@@ -137,7 +137,7 @@ All `/api` routes require a valid HubSpot request signature.
 | --- | --- |
 | `GET /api/bugs?query=&status=open` | Search bugs. `status` is `open`, `all`, or a ClickUp status name. Returns up to 25, most recently updated first |
 | `GET /api/tickets/:ticketId/linked-bug` | The ticket's linked bug, with its current ClickUp status |
-| `PUT /api/tickets/:ticketId/linked-bug` | Link a bug. Body: `{ "bugId": "..." }` |
+| `PUT /api/tickets/:ticketId/linked-bug` | Link a bug. Body: `{ "bugId": "...", "details": "...", "userName": "Agent 06" }`. Immediately after creation, use `justCreated: true` instead of details. |
 | `DELETE /api/tickets/:ticketId/linked-bug` | Remove the link |
 
 ## Roadmap
@@ -150,3 +150,25 @@ All `/api` routes require a valid HubSpot request signature.
 **Later**
 - AI suggestions for the most likely bug on each ticket
 - Link many tickets to one bug at once
+
+## Agent attribution
+
+The ticket card sends the current HubSpot user's display name (`context.user.firstName` + `lastName`) as `userName` when creating or linking a bug. For this team, that name contains the agent number, such as `Agent 06`. This is the person clicking the card, independent of the ticket owner or original ticket creator.
+
+New bugs store `Filed from HubSpot by Agent 06` in the existing ClickUp **Note** custom field. Linking adds the same attribution to that field without replacing existing notes or repeating an identical entry. Every link also posts an activity comment with the agent name, school, reporter and ticket URL; existing-bug reports include the supplied details. The immediate link after creation posts a `Bug created from HubSpot` comment.
+
+Older card versions that omit `userName` fall back to the signed HubSpot user email. The ClickUp activity author remains the account associated with the integration token; the comment text identifies the HubSpot agent.
+
+Deploy the service changes and upload the HubSpot project to enable display names on both ticket card locations. No new scopes, fields or agent-number mapping are required. This applies to future links; historical bugs are not backfilled. Run `npm test` from `service/` for mocked API regression tests.
+
+Note updates are serialized per bug within one service process. ClickUp offers no conditional update for this field, so concurrent manual edits or writes from multiple service instances can still race. A failed ClickUp write prevents the HubSpot link from being saved, but the two systems are not transactional: a successful Note write can remain if posting the activity comment fails.
+
+## Linking bugs across quarters
+
+Linking a bug from an older list now creates a copy in the current destination chosen by `getBugLists()` (including `CLICKUP_CREATE_LIST_ID` when configured). A bug already in that list is used directly. The HubSpot ticket, new report comment and agent attribution all point to the current-quarter task; the original task remains unchanged.
+
+Copies retain the name, description, priority, tags available in the destination space, and the linker's Ticket URL, Reporting Schools and Note fields. They start with the destination list's default status. Historical comments, attachments, subtasks, assignments and other custom fields stay on the original, accessible through the `Original bug` link in the copy's description.
+
+Before creating a copy, the service searches the current list, including completed tasks and all pages, for that original bug's identity. This survives service restarts and allows a prior-quarter copy and its original to share one current-quarter copy. Keep the `Original bug` line in copied descriptions. Copies created manually without that line cannot be recognized automatically. Concurrent copy requests are coalesced within one service process; multiple instances would need a shared lock to guarantee uniqueness.
+
+Report validation happens before copying. If a later step fails, any created copy remains available for retry; the HubSpot link is only saved after the report and attribution succeed. Existing historical ticket links are not changed in bulk.

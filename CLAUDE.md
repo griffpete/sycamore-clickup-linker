@@ -82,3 +82,19 @@ Karla wanted every bug for a school in one place. Bugs still live only in ClickU
 - `CompanyBugsCard.jsx`, location `crm.record.tab`, objectTypes `companies`: table of bug (link to ClickUp), status tag, the company's tickets on that bug (links), last linked date; "Show completed" toggle (default on), Refresh button, empty state when the company has no linked bugs.
 - After `hs project upload` and the Render deploy, add the card to the company record's default view (Settings > Objects > Companies > Record customization > Default view > middle column, or the layout editor URL in the Sycamore memory notes).
 - Historical ClickUp bugs rarely carry a school. 31 of 603 have a Freshdesk ticket URL; after the Freshdesk migration those can be backfilled onto the migrated tickets (`freshdesk_ticket_id`) to seed the view. Not done yet.
+
+## Agent attribution (2026-11-02, ClickUp 86bc3b9my)
+
+- The current HubSpot user's first/last name is their agent identity (e.g. Agent 06). Both ticket cards send it as `userName` in create and link requests. Do not infer it from the ticket owner or add an email-to-number mapping.
+- `agentIdentity.js` normalizes the display name and falls back to the signed user email for old card clients.
+- Creation sets the Note custom field with the display name. Every link, including `justCreated: true`, adds the name to Note if absent and posts an activity comment. Existing notes are preserved. New-bug links get a creation comment without requiring report details; existing-bug links still require details.
+- `bugReport.js` serializes Note updates per bug within the service process. Multiple service instances and manual ClickUp edits have no shared lock. Failures propagate before saving the HubSpot link; partial ClickUp writes are not rolled back.
+- Deploy service and upload HubSpot cards together. Test with `cd service && npm test`; tests mock all network calls.
+
+## Copy linked bugs into the current quarter (2026-11-02)
+
+- `bugLink.js` validates the report, finds the selected bug, calls `ensureCurrentQuarterBug`, posts attribution/report to the returned task, then saves that task on the HubSpot ticket.
+- `bugQuarterCopy.js` re-reads the source task's list before deciding to copy. Current-list tasks are reused directly. Other tasks are recreated in the current destination with their name, Markdown description, priority, supported tags and the three linker fields. Workflow status resets to the destination default. History, attachments, assignments and subtasks remain on the original.
+- `Original bug: https://app.clickup.com/t/<id>` in the description is the persistent source identity. Preserve it when copying again in a later quarter. Search every page of the current list including closed tasks before creation. Same-title tasks are not sufficient matches.
+- Per-destination/original in-flight promises coalesce concurrent copies within one process. Multi-instance deployment needs a distributed lock for strict uniqueness. Keep failed-link copies for safe reuse on retry.
+- `npm test` covers full report/link targeting, duplicate avoidance, quarter changes, pagination and failure paths with mocked APIs.

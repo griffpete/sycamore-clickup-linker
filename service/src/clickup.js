@@ -32,6 +32,10 @@ export function createTaskComment(taskId, commentText) {
   return clickupPost(`/task/${encodeURIComponent(taskId)}/comment`, { comment_text: commentText, notify_all: false });
 }
 
+export function setTaskCustomField(taskId, fieldId, value) {
+  return clickupPost(`/task/${encodeURIComponent(taskId)}/field/${encodeURIComponent(fieldId)}`, { value });
+}
+
 export async function getSpaces(workspaceId) {
   const data = await clickupRequest(`/team/${workspaceId}/space?archived=false`);
   return data.spaces;
@@ -61,9 +65,9 @@ export function getList(listId) {
   return clickupRequest(`/list/${listId}`);
 }
 
-export async function getTaskOrNull(taskId) {
+export async function getTaskOrNull(taskId, { includeMarkdown = false } = {}) {
   try {
-    return await clickupRequest(`/task/${encodeURIComponent(taskId)}`);
+    return await clickupRequest(`/task/${encodeURIComponent(taskId)}${includeMarkdown ? "?include_markdown_description=true" : ""}`);
   } catch (error) {
     if (error.status === 404) {
       return null;
@@ -73,16 +77,18 @@ export async function getTaskOrNull(taskId) {
   }
 }
 
-export async function getListTasks(listId) {
+export async function getListTasks(listId, { includeClosed = false, includeMarkdown = false } = {}) {
   const tasks = [];
 
   for (let page = 0; ; page++) {
     const params = new URLSearchParams({
       page: String(page),
-      include_closed: "false",
+      include_closed: String(includeClosed),
       subtasks: "true",
       order_by: "updated"
     });
+
+    if (includeMarkdown) params.set("include_markdown_description", "true");
 
     const data = await clickupRequest(`/list/${listId}/task?${params}`);
     tasks.push(...data.tasks);
