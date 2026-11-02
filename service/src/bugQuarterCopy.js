@@ -6,14 +6,19 @@ import { CUSTOM_FIELD_IDS } from "./bugTemplate.js";
 import { HttpError } from "./httpError.js";
 
 const pendingCopies = new Map();
-const SOURCE_LINE = /^Original bug: https:\/\/app\.clickup\.com\/t\/([a-zA-Z0-9_-]+)\s*$/m;
+const SOURCE_LINE = /^Original bug: (?:\[[^\]\n]+\]\()?https:\/\/app\.clickup\.com\/t\/([a-zA-Z0-9_-]+)\)?[ \t]*$/m;
 
 function descriptionOf(task) {
   return task.markdown_description || task.description || task.text_content || "";
 }
 
 function originalBugId(task) {
-  return descriptionOf(task).match(SOURCE_LINE)?.[1] ?? task.id;
+  for (const description of [task.description, task.text_content, task.markdown_description]) {
+    const id = description?.match(SOURCE_LINE)?.[1];
+    if (id) return id;
+  }
+
+  return task.id;
 }
 
 export function buildQuarterCopy(source, lists) {

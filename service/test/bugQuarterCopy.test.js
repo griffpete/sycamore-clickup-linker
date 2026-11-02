@@ -51,7 +51,9 @@ async function mockApis(t, { tasks = [task("original", "old")], failCreate = fal
       }
       if (failCreate) return reply({ error: "creation failed" }, 500);
       const copy = task(`copy-${records.size}`, listMatch[1], {
-        ...body, markdown_description: body.markdown_content,
+        ...body,
+        description: body.markdown_content,
+        markdown_description: body.markdown_content.replace(/https:\/\/app\.clickup\.com\/t\/[a-zA-Z0-9_-]+/g, "[$&]($&)"),
         custom_fields: [{ id: CUSTOM_FIELD_IDS.note }, ...body.custom_fields]
           .filter((field, index, fields) => fields.findLastIndex((item) => item.id === field.id) === index)
       });
@@ -194,4 +196,18 @@ test("a deleted source cannot create a copy", async (t) => {
   const { calls } = await mockApis(t, { tasks: [] });
   await assert.rejects(ensureCurrentQuarterBug({ id: "original" }), { status: 404 });
   assert.equal(creates(calls).length, 0);
+});
+
+test("ClickUp's auto-linked Markdown source reference reuses an existing copy", async (t) => {
+  const markdown = "### Smoke test\nSynthetic copy.\n\nOriginal bug: [https://app.clickup.com/t/original](https://app.clickup.com/t/original)";
+  const { calls } = await mockApis(t, { tasks: [
+    task("original", "old"),
+    task("previous-copy", "old", { markdown_description: markdown }),
+    task("existing", "current", { markdown_description: markdown })
+  ] });
+  const result = await ensureCurrentQuarterBug({ id: "previous-copy" });
+  assert.equal(result.id, "existing");
+  assert.equal(creates(calls).length, 0);
+  const payload = buildQuarterCopy(task("previous-copy", "old", { markdown_description: markdown }), { tags: [] });
+  assert.equal(payload.markdown_content, markdown);
 });
