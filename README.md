@@ -172,3 +172,14 @@ Copies retain the name, description, priority, tags available in the destination
 Before creating a copy, the service searches the current list, including completed tasks and all pages, for that original bug's identity. This survives service restarts and allows a prior-quarter copy and its original to share one current-quarter copy. Keep the `Original bug` line in copied descriptions. Copies created manually without that line cannot be recognized automatically. Concurrent copy requests are coalesced within one service process; multiple instances would need a shared lock to guarantee uniqueness.
 
 Report validation happens before copying. If a later step fails, any created copy remains available for retry; the HubSpot link is only saved after the report and attribution succeed. Existing historical ticket links are not changed in bulk.
+
+## Copying ticket attachments to ClickUp
+
+Both ticket card paths list the ticket's attachments with checkboxes: files uploaded on the web form, files on notes, and files on emails in the ticket's thread. Everything is checked by default except images under 15 KB (usually email signature logos) and files over 50 MB, which have to be attached in ClickUp by hand.
+
+- **Create a new bug:** checked files are uploaded to the new task and added under an `Attachments` heading at the end of its description. Images show inline; other files are links.
+- **Add to an existing bug:** checked files are uploaded to the bug and a second comment, "Attachments from HubSpot", lists them with a link back to the ticket. The description is left alone.
+
+Uploaded files are named `<name>-hs<HubSpot file id>.<ext>`. That id is how the service tells a file is already on the bug, so linking a second ticket with the same file, or retrying, does not upload it twice. HubSpot stores web form uploads with a meaningless name and no extension, so they are named `web-form-upload` and their type is read from the file's first bytes.
+
+Email attachments need the app's `sales-email-read` scope. Until it is approved, the card says so and copies only form and note files.

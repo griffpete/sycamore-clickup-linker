@@ -44,3 +44,40 @@ export function updateTicketProperties(ticketId, properties) {
 export function searchTickets(body) {
   return hubspotRequest("POST", "/crm/v3/objects/tickets/search", body);
 }
+
+export async function getAssociatedIds(fromType, fromId, toType) {
+  const ids = [];
+  let after = "";
+
+  do {
+    const query = after ? `?limit=500&after=${encodeURIComponent(after)}` : "?limit=500";
+    const data = await hubspotRequest("GET", `/crm/v4/objects/${fromType}/${encodeURIComponent(fromId)}/associations/${toType}${query}`);
+    ids.push(...(data.results ?? []).map((result) => String(result.toObjectId)));
+    after = data.paging?.next?.after ?? "";
+  } while (after);
+
+  return ids;
+}
+
+export async function batchReadObjects(objectType, ids, properties) {
+  const results = [];
+
+  for (let start = 0; start < ids.length; start += 100) {
+    const data = await hubspotRequest("POST", `/crm/v3/objects/${objectType}/batch/read`, {
+      properties,
+      inputs: ids.slice(start, start + 100).map((id) => ({ id }))
+    });
+    results.push(...(data.results ?? []));
+  }
+
+  return results;
+}
+
+export function getFile(fileId) {
+  return hubspotGetOrNull(`/files/v3/files/${encodeURIComponent(fileId)}`);
+}
+
+export async function getFileSignedUrl(fileId) {
+  const data = await hubspotRequest("GET", `/files/v3/files/${encodeURIComponent(fileId)}/signed-url?expirationSeconds=300`);
+  return data.url;
+}

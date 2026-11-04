@@ -98,3 +98,26 @@ export async function getListTasks(listId, { includeClosed = false, includeMarkd
     }
   }
 }
+
+export function updateTask(taskId, changes) {
+  return requestJson(
+    `${CLICKUP_API}/task/${encodeURIComponent(taskId)}`,
+    {
+      method: "PUT",
+      headers: { Authorization: config.clickupApiToken, "Content-Type": "application/json" },
+      body: JSON.stringify(changes)
+    },
+    `ClickUp PUT /task/${taskId}`
+  );
+}
+
+export function uploadTaskAttachment(taskId, { filename, buffer, contentType }) {
+  const form = new FormData();
+  form.append("attachment", new Blob([buffer], { type: contentType }), filename);
+
+  return requestJson(
+    `${CLICKUP_API}/task/${encodeURIComponent(taskId)}/attachment`,
+    { method: "POST", headers: { Authorization: config.clickupApiToken }, body: form },
+    `ClickUp POST /task/${taskId}/attachment`
+  );
+}

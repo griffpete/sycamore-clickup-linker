@@ -15,7 +15,8 @@
         "crm.schemas.tickets.read",
         "crm.schemas.tickets.write",
         "files.read",
-        "files.write"
+        "files.write",
+        "sales-email-read"
       ],
       "optionalScopes": [],
       "conditionallyRequiredScopes": []

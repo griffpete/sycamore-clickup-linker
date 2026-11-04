@@ -98,3 +98,13 @@ Karla wanted every bug for a school in one place. Bugs still live only in ClickU
 - `Original bug: https://app.clickup.com/t/<id>` in the description is the persistent source identity. Preserve it when copying again in a later quarter. Search every page of the current list including closed tasks before creation. Same-title tasks are not sufficient matches.
 - Per-destination/original in-flight promises coalesce concurrent copies within one process. Multi-instance deployment needs a distributed lock for strict uniqueness. Keep failed-link copies for safe reuse on retry.
 - `npm test` covers full report/link targeting, duplicate avoidance, quarter changes, pagination and failure paths with mocked APIs.
+
+## Ticket attachments (2026-11-04)
+
+Client asked for HubSpot ticket attachments to reach the ClickUp description.
+
+- `GET /api/tickets/:id/attachments` (`src/ticketAttachments.js`) gathers file ids from the ticket's `hs_file_upload` (web form, URL contains `uploaded-files/signed-url-redirect/<fileId>`), associated notes' `hs_attachment_ids` and associated emails' `hs_attachment_ids`, then reads each file's metadata. The same form file also sits on an auto-created note; files are deduped by id, then by `fileMd5`. Email reads need `sales-email-read`; a 403 there degrades to `emailAccess: false` instead of failing.
+- Form uploads are PRIVATE files named garbage with extension `unknown` and served as `application/octet-stream`. `fileType.js` sniffs the first bytes (Range request on the signed URL) to pick the extension.
+- The card copies one file per request (`POST /api/bugs/:bugId/attachments` with `{ticketId, fileId}`) so a large file or several files cannot push one `hubspot.fetch` call past its timeout. Then `POST /api/bugs/:bugId/attachments/record` with `{ticketId, attachmentIds, placement}` writes the `### Attachments` description section (`description`, create path) or an "Attachments from HubSpot" comment (`comment`, existing-bug path). The server only records ClickUp attachment ids that are on the task, and only copies file ids that belong to the ticket.
+- ClickUp upload is multipart `POST /task/:id/attachment`, field `attachment`. ClickUp keeps the filename as the attachment `title`; the `-hs<fileId>` suffix is the dedupe key. Description updates use `PUT /task/:id` with `markdown_content`; `![title](url)` with the attachment URL is stored as an embedded image (verified through the API on a throwaway task 2026-11-04; it drops out of `text_content`).
+- Copy failures never undo the link; the card shows a warning alert with what failed.

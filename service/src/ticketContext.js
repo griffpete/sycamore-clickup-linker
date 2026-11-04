@@ -16,6 +16,10 @@ function firstEmail(value) {
   return (value ?? "").split(";")[0].trim();
 }
 
+export function buildTicketUrl(ticketId, portalId) {
+  return ticketId && portalId ? `https://app.hubspot.com/contacts/${portalId}/ticket/${ticketId}` : "";
+}
+
 export async function getTicketContext(ticketId, portalId) {
   const ticket = await getTicketProperties(ticketId, CONTEXT_PROPERTIES).catch(() => null);
   const properties = ticket?.properties ?? {};
@@ -24,6 +28,6 @@ export async function getTicketContext(ticketId, portalId) {
     subject: properties.subject ?? "",
     school: cleanCompany(properties.hs_primary_company_name || properties.freshdesk_company),
     username: firstEmail(properties.hs_all_associated_contact_emails) || properties.freshdesk_requester_email || "",
-    ticketUrl: portalId ? `https://app.hubspot.com/contacts/${portalId}/ticket/${ticketId}` : ""
+    ticketUrl: buildTicketUrl(ticketId, portalId)
   };
 }
