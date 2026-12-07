@@ -10,6 +10,7 @@ import { getLinkedBug, unlinkBug } from "./ticketLink.js";
 import { getCompanyBugs } from "./companyBugs.js";
 import { listTicketAttachments } from "./ticketAttachments.js";
 import { copyAttachmentToBug, recordAttachments } from "./bugAttachments.js";
+import { startShortIdJob } from "./shortTicketId.js";
 
 const DEFAULT_SEARCH_LIMIT = 25;
 const MAX_SEARCH_LIMIT = 100;
@@ -154,5 +155,6 @@ app.use((error, req, res, next) => {
 
 app.listen(config.port, () => {
   console.log(`Sync service listening on port ${config.port}`);
+  startShortIdJob();
   getBugData().catch((error) => console.error(`Initial bug load failed: ${error.message}`));
 });

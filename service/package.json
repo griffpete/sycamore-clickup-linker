@@ -13,7 +13,8 @@
     "find-list": "node scripts/find-list.js",
     "setup:hubspot": "node scripts/setup-hubspot.js",
     "cleanup:dry-run": "node scripts/cleanup-old-sync.js",
-    "cleanup": "node scripts/cleanup-old-sync.js --confirm"
+    "cleanup": "node scripts/cleanup-old-sync.js --confirm",
+    "backfill:short-ids": "node scripts/backfill-short-ids.js"
   },
   "dependencies": {
     "@hubspot/api-client": "^14.0.1",

@@ -26,6 +26,10 @@ function idList(value) {
 }
 
 export const config = {
+  shortIdEnabled: process.env.SHORT_ID_ENABLED === "true",
+  shortIdIntervalMs: Number(process.env.SHORT_ID_INTERVAL_MS ?? 60000),
+  shortIdTicketProperty: process.env.SHORT_ID_TICKET_PROPERTY ?? "short_ticket_id",
+  schoolIdCompanyProperty: process.env.SCHOOL_ID_COMPANY_PROPERTY ?? "school_id",
   port: Number(process.env.PORT ?? 3000),
   publicBaseUrl: process.env.PUBLIC_BASE_URL.replace(/\/$/, ""),
   hubspotClientSecret: process.env.HUBSPOT_CLIENT_SECRET,
