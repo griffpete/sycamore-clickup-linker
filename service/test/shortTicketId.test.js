@@ -31,6 +31,12 @@ function mockHubSpot(t, { rejectFirstWrite = false } = {}) {
     const reply = (data, status = 200) => new Response(JSON.stringify(data), { status });
 
     if (pathname === "/crm/v3/objects/tickets/search") {
+      const fallbackFilter = body.filterGroups[0].filters.find((filter) => filter.operator === "CONTAINS_TOKEN");
+
+      if (fallbackFilter) {
+        return reply({ results: [{ id: "800", properties: { short_ticket_id: "NO_ID-7" } }] });
+      }
+
       const companyFilter = body.filterGroups[0].filters.find((filter) => filter.propertyName === "associations.company");
 
       if (companyFilter) {
@@ -82,16 +88,18 @@ test("formats and parses short ids", () => {
   assert.equal(parseSuffix("garbage"), null);
 });
 
-test("numbers tickets per school in creation order and skips ones it cannot place", async (t) => {
+test("numbers tickets per school in creation order and gives a global NO_ID number to ones it cannot place", async (t) => {
   const writes = mockHubSpot(t);
   const summary = await assignShortTicketIds();
 
   assert.deepEqual(writes, [
     { ticketId: "1", shortId: "SS2634-13" },
     { ticketId: "2", shortId: "SS2634-14" },
-    { ticketId: "3", shortId: "SS77-1" }
+    { ticketId: "3", shortId: "SS77-1" },
+    { ticketId: "4", shortId: "NO_ID-8" },
+    { ticketId: "5", shortId: "NO_ID-9" }
   ]);
-  assert.equal(summary.assigned, 3);
+  assert.equal(summary.assigned, 5);
   assert.equal(summary.noCompany, 1);
   assert.equal(summary.noSchoolId, 1);
 });
@@ -101,7 +109,7 @@ test("dry run writes nothing", async (t) => {
   const summary = await assignShortTicketIds({ dryRun: true });
 
   assert.equal(writes.length, 0);
-  assert.equal(summary.planned.length, 3);
+  assert.equal(summary.planned.length, 5);
 });
 
 test("retries with a fresh number when HubSpot reports a duplicate", async (t) => {

@@ -112,7 +112,7 @@ Client asked for HubSpot ticket attachments to reach the ClickUp description.
 ## Short ticket IDs (2026-12-07, Linear SYC-100)
 
 - `src/shortTicketId.js` gives every ticket a `short_ticket_id` like `SS2634-10`: `SS` + the primary company's `school_id` (bare digits) + that school's ticket number. Numbers follow ticket creation order per school. The property is unique in HubSpot, so a duplicate write is rejected and the pass re-reads the school's highest number and retries.
-- Tickets with no company or no School ID are skipped and counted. They are picked up on a later pass once the School ID exists.
+- Tickets with no company or no School ID get a global fallback ID `NO_ID-<n>` (one counter for the whole portal, so values stay unique). They are not renumbered later when the School ID is added.
 - `SHORT_ID_ENABLED=true` starts a pass every `SHORT_ID_INTERVAL_MS` (default 60000). Off by default. Property names come from `SHORT_ID_TICKET_PROPERTY` and `SCHOOL_ID_COMPANY_PROPERTY`.
 - Backfill: `cd service && npm run backfill:short-ids` is a dry run that prints a sample. Add `-- --confirm` to write. It is the same code as the loop, oldest ticket first.
 - Rollout order: deploy with the job off, dry run, backfill with `--confirm`, then turn the loop on.

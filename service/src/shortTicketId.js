@@ -6,6 +6,7 @@ const MAX_PAGES = 100;
 const ASSOCIATION_BATCH = 1000;
 const PRIMARY_COMPANY_TYPE_ID = 26;
 const MAX_ASSIGN_ATTEMPTS = 3;
+const FALLBACK_PREFIX = "NO_ID";
 
 let running = false;
 
@@ -89,6 +90,13 @@ async function getSchoolIds(companyIds) {
   return schoolIds;
 }
 
+function highestSuffix(tickets) {
+  return tickets.reduce(
+    (highest, ticket) => Math.max(highest, parseSuffix(ticket.properties?.[config.shortIdTicketProperty]) ?? 0),
+    0
+  );
+}
+
 async function getHighestNumber(companyId) {
   const tickets = await searchAllTickets(
     [
@@ -99,10 +107,17 @@ async function getHighestNumber(companyId) {
     "ASCENDING"
   );
 
-  return tickets.reduce(
-    (highest, ticket) => Math.max(highest, parseSuffix(ticket.properties?.[config.shortIdTicketProperty]) ?? 0),
-    0
+  return highestSuffix(tickets);
+}
+
+async function getHighestFallbackNumber() {
+  const tickets = await searchAllTickets(
+    [{ propertyName: config.shortIdTicketProperty, operator: "CONTAINS_TOKEN", value: `${FALLBACK_PREFIX}*` }],
+    [config.shortIdTicketProperty],
+    "ASCENDING"
   );
+
+  return highestSuffix(tickets);
 }
 
 function isConflict(error) {
@@ -125,31 +140,30 @@ export async function assignShortTicketIds({ dryRun = false } = {}) {
 
   for (const ticketId of ticketIds) {
     const companyId = companyByTicket.get(ticketId);
+    const schoolId = companyId ? schoolByCompany.get(companyId) : null;
 
     if (!companyId) {
       summary.noCompany++;
-      continue;
-    }
-
-    const schoolId = schoolByCompany.get(companyId);
-
-    if (!schoolId) {
+    } else if (!schoolId) {
       summary.noSchoolId++;
-      continue;
     }
 
-    if (!lastNumber.has(companyId)) {
-      lastNumber.set(companyId, await getHighestNumber(companyId));
+    const counterKey = schoolId ? companyId : FALLBACK_PREFIX;
+    const buildShortId = (number) => (schoolId ? formatShortId(schoolId, number) : `${FALLBACK_PREFIX}-${number}`);
+    const loadHighest = () => (schoolId ? getHighestNumber(companyId) : getHighestFallbackNumber());
+
+    if (!lastNumber.has(counterKey)) {
+      lastNumber.set(counterKey, await loadHighest());
     }
 
     let assigned = false;
 
     for (let attempt = 1; attempt <= MAX_ASSIGN_ATTEMPTS && !assigned; attempt++) {
-      const number = lastNumber.get(companyId) + 1;
-      const shortId = formatShortId(schoolId, number);
+      const number = lastNumber.get(counterKey) + 1;
+      const shortId = buildShortId(number);
 
       if (dryRun) {
-        lastNumber.set(companyId, number);
+        lastNumber.set(counterKey, number);
         summary.planned.push({ ticketId, shortId });
         assigned = true;
         break;
@@ -157,7 +171,7 @@ export async function assignShortTicketIds({ dryRun = false } = {}) {
 
       try {
         await updateTicketProperties(ticketId, { [config.shortIdTicketProperty]: shortId });
-        lastNumber.set(companyId, number);
+        lastNumber.set(counterKey, number);
         summary.assigned++;
         assigned = true;
       } catch (error) {
@@ -166,7 +180,7 @@ export async function assignShortTicketIds({ dryRun = false } = {}) {
           break;
         }
 
-        lastNumber.set(companyId, await getHighestNumber(companyId));
+        lastNumber.set(counterKey, Math.max(await loadHighest(), number));
       }
     }
 
@@ -190,7 +204,7 @@ export async function runShortIdPass() {
 
     if (summary.assigned > 0 || summary.failed > 0) {
       console.log(
-        `Short IDs: assigned ${summary.assigned}, no company ${summary.noCompany}, no school ID ${summary.noSchoolId}, failed ${summary.failed}`
+        `Short IDs: assigned ${summary.assigned}, given NO_ID: no company ${summary.noCompany}, no school ID ${summary.noSchoolId}, failed ${summary.failed}`
       );
     }
 
