@@ -108,3 +108,11 @@ Client asked for HubSpot ticket attachments to reach the ClickUp description.
 - The card copies one file per request (`POST /api/bugs/:bugId/attachments` with `{ticketId, fileId}`) so a large file or several files cannot push one `hubspot.fetch` call past its timeout. Then `POST /api/bugs/:bugId/attachments/record` with `{ticketId, attachmentIds, placement}` writes the `### Attachments` description section (`description`, create path) or an "Attachments from HubSpot" comment (`comment`, existing-bug path). The server only records ClickUp attachment ids that are on the task, and only copies file ids that belong to the ticket.
 - ClickUp upload is multipart `POST /task/:id/attachment`, field `attachment`. ClickUp keeps the filename as the attachment `title`; the `-hs<fileId>` suffix is the dedupe key. Description updates use `PUT /task/:id` with `markdown_content`; `![title](url)` with the attachment URL is stored as an embedded image (verified through the API on a throwaway task 2026-11-04; it drops out of `text_content`).
 - Copy failures never undo the link; the card shows a warning alert with what failed.
+
+## Short ticket IDs (2026-12-07, Linear SYC-100)
+
+- `src/shortTicketId.js` gives every ticket a `short_ticket_id` like `SS2634-10`: `SS` + the primary company's `school_id` (bare digits) + that school's ticket number. Numbers follow ticket creation order per school. The property is unique in HubSpot, so a duplicate write is rejected and the pass re-reads the school's highest number and retries.
+- Tickets with no company or no School ID are skipped and counted. They are picked up on a later pass once the School ID exists.
+- `SHORT_ID_ENABLED=true` starts a pass every `SHORT_ID_INTERVAL_MS` (default 60000). Off by default. Property names come from `SHORT_ID_TICKET_PROPERTY` and `SCHOOL_ID_COMPANY_PROPERTY`.
+- Backfill: `cd service && npm run backfill:short-ids` is a dry run that prints a sample. Add `-- --confirm` to write. It is the same code as the loop, oldest ticket first.
+- Rollout order: deploy with the job off, dry run, backfill with `--confirm`, then turn the loop on.
