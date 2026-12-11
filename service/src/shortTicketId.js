@@ -11,7 +11,8 @@ const FALLBACK_PREFIX = "NO_ID";
 let running = false;
 
 export function formatShortId(schoolId, number) {
-  return `SS${schoolId}-${number}`;
+  const prefixed = /^[A-Za-z]/.test(schoolId) ? schoolId.toUpperCase() : `SS${schoolId}`;
+  return `${prefixed}-${number}`;
 }
 
 export function parseSuffix(shortId) {
