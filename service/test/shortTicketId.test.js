@@ -84,6 +84,7 @@ function mockHubSpot(t, { rejectFirstWrite = false } = {}) {
 
 test("formats and parses short ids", () => {
   assert.equal(formatShortId("2634", 10), "SS2634-10");
+  assert.equal(formatShortId("SC1029", 4), "SC1029-4");
   assert.equal(parseSuffix("SS2634-10"), 10);
   assert.equal(parseSuffix("garbage"), null);
 });

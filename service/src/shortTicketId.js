@@ -2,7 +2,7 @@ import { config } from "./config.js";
 import { batchReadObjects, hubspotRequest, searchTickets, updateTicketProperties } from "./hubspot.js";
 
 const PAGE_LIMIT = 100;
-const MAX_PAGES = 100;
+const MAX_PAGES = 99;
 const ASSOCIATION_BATCH = 1000;
 const PRIMARY_COMPANY_TYPE_ID = 26;
 const MAX_ASSIGN_ATTEMPTS = 3;
@@ -11,7 +11,8 @@ const FALLBACK_PREFIX = "NO_ID";
 let running = false;
 
 export function formatShortId(schoolId, number) {
-  return `SS${schoolId}-${number}`;
+  const prefixed = /^[A-Za-z]/.test(schoolId) ? schoolId.toUpperCase() : `SS${schoolId}`;
+  return `${prefixed}-${number}`;
 }
 
 export function parseSuffix(shortId) {
@@ -19,14 +20,14 @@ export function parseSuffix(shortId) {
   return match ? Number(match[1]) : null;
 }
 
-async function searchAllTickets(filters, properties, direction) {
+async function searchWindow(filters, properties, direction) {
   const tickets = [];
   let after;
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const data = await searchTickets({
       filterGroups: [{ filters }],
-      properties,
+      properties: [...new Set(["createdate", ...properties])],
       sorts: [{ propertyName: "createdate", direction }],
       limit: PAGE_LIMIT,
       after
@@ -36,11 +37,35 @@ async function searchAllTickets(filters, properties, direction) {
     after = data.paging?.next?.after;
 
     if (!after) {
-      break;
+      return { tickets, complete: true };
     }
   }
 
-  return tickets;
+  return { tickets, complete: false };
+}
+
+async function searchAllTickets(filters, properties, direction) {
+  const tickets = [];
+  const seen = new Set();
+  let windowFilters = filters;
+
+  while (true) {
+    const { tickets: batch, complete } = await searchWindow(windowFilters, properties, direction);
+    const fresh = batch.filter((ticket) => !seen.has(String(ticket.id)));
+
+    for (const ticket of fresh) {
+      seen.add(String(ticket.id));
+      tickets.push(ticket);
+    }
+
+    if (complete || fresh.length === 0) {
+      return tickets;
+    }
+
+    const boundary = String(Date.parse(batch[batch.length - 1].properties.createdate));
+    const operator = direction === "ASCENDING" ? "GTE" : "LTE";
+    windowFilters = [...filters, { propertyName: "createdate", operator, value: boundary }];
+  }
 }
 
 function findUnassignedTickets() {
@@ -133,6 +158,7 @@ export async function assignShortTicketIds({ dryRun = false } = {}) {
   }
 
   const ticketIds = unassigned.map((ticket) => String(ticket.id));
+  const createdById = new Map(unassigned.map((ticket) => [String(ticket.id), ticket.properties?.createdate ?? ""]));
   const companyByTicket = await getPrimaryCompanyIds(ticketIds);
   const companyIds = [...new Set(companyByTicket.values())];
   const schoolByCompany = await getSchoolIds(companyIds);
@@ -164,7 +190,7 @@ export async function assignShortTicketIds({ dryRun = false } = {}) {
 
       if (dryRun) {
         lastNumber.set(counterKey, number);
-        summary.planned.push({ ticketId, shortId });
+        summary.planned.push({ ticketId, shortId, companyId: companyId ?? "", schoolId: schoolId ?? "", createdate: createdById.get(ticketId) });
         assigned = true;
         break;
       }
